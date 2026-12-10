@@ -12,9 +12,6 @@ The first two terms are 10 Hz and 30 Hz. The phase of the third term is :math:`5
 """
 
 # %%
-import contextlib
-import inspect
-import io
 import sys
 from pathlib import Path
 
@@ -22,7 +19,6 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pysdkit
 from matplotlib import font_manager
-from scipy.integrate import cumulative_trapezoid
 
 
 def repository_root() -> Path:
@@ -270,7 +266,7 @@ signal_figure = plot_mixture(time, mixture, SAMPLING_RATE, FMAX, TICKS, window=T
 #
 # Columns are AMSDNN, EMD, VMD, and VNCMD. Rows are :math:`u_1` at 10 Hz, :math:`u_2` at 30 Hz, and :math:`u_3` the chirp. AMSDNN adds the signal slots that match one component and leaves the noise slot out. EMD keeps the IMFs and the residue; a mode whose correlation with every component is below 0.15 is dropped. VMD uses :math:`K = 3`. VNCMD is started from the instantaneous frequencies 10 Hz, 30 Hz, and :math:`50 + 40t` Hz. The gray dashed line is the noise-free component.
 #
-# PySDKit 0.5.0 adds the updated sine carrier without removing the previous one, so the residual grows and the call does not finish. The iteration below removes that term, keeps the last step inside the saved history, and sums a restart over modes rather than over time.
+# PySDKit returns the estimated modes, then the instantaneous frequencies and the amplitudes.
 
 
 # %%
@@ -301,48 +297,7 @@ def vmd_modes(signal: np.ndarray) -> np.ndarray:
     return modes
 
 
-def prepare_vncmd() -> None:
-    """Restore the quadrature update missing from PySDKit 0.5.0."""
-
-    import pysdkit._vncmd.vncmd as vncmd_module
-
-    if getattr(vncmd_module, "_modulation_patch", False):
-        return
-    if not hasattr(vncmd_module, "cumtrapz"):
-        vncmd_module.cumtrapz = cumulative_trapezoid
-    source = inspect.getsource(vncmd_module.VNCMD.fit_transform)
-    replacements = {
-        "while sDif > self.tol and iter <= self.max_iter:": (
-            "while sDif > self.tol and iter < self.max_iter:"
-        ),
-        "np.sum(xm * cosm, axis=1), np.sum(ym * sinm, axis=1)": (
-            "np.sum(xm * cosm, axis=0), np.sum(ym * sinm, axis=0)"
-        ),
-        "lamuda = np.zeros(shape=(1, len(t)))": "lamuda = np.zeros(len(t))",
-        "sum_y = sum_y + ym[i, :] * sinm[i, :]\n\n                # compute the derivative of the functions": (
-            "intery = ym[i, :] * sinm[i, :]\n"
-            "                sum_y = sum_y + intery\n\n"
-            "                # compute the derivative of the functions"
-        ),
-        "sum_y = sum_y + ym[i, :] * sinm[i, :]\n                ssetiter[i, :, iter + 1]": (
-            "sum_y = sum_y - intery + ym[i, :] * sinm[i, :]\n"
-            "                ssetiter[i, :, iter + 1]"
-        ),
-    }
-    for old, new in replacements.items():
-        if old not in source:
-            raise RuntimeError("PySDKit VNCMD no longer matches the expected iteration")
-        source = source.replace(old, new)
-    defined: dict[str, object] = {}
-    exec(
-        "def fit_transform" + source[source.find("(") :], vncmd_module.__dict__, defined
-    )
-    vncmd_module.VNCMD.fit_transform = defined["fit_transform"]
-    vncmd_module._modulation_patch = True
-
-
 def vncmd_modes(signal: np.ndarray, time: np.ndarray) -> np.ndarray:
-    prepare_vncmd()
     frequencies = np.vstack(
         [
             np.full(time.size, 10.0),
@@ -358,12 +313,10 @@ def vncmd_modes(signal: np.ndarray, time: np.ndarray) -> np.ndarray:
         max_iter=300,
         tol=1e-6,
     )
-    sink = io.StringIO()
-    with contextlib.redirect_stdout(sink):
-        _frequencies, modes, _amplitudes = model.fit_transform(
-            np.asarray(signal, dtype=np.float64).ravel(),
-            eIF=frequencies,
-        )
+    modes, _frequencies, _amplitudes = model.fit_transform(
+        np.asarray(signal, dtype=np.float64).ravel(),
+        eIF=frequencies,
+    )
     return np.asarray(modes, dtype=np.float64)
 
 
