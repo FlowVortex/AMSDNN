@@ -1,0 +1,140 @@
+{
+  "min_modes": 1,
+  "max_modes": 6,
+  "mode_count_probs": [
+    0.10,
+    0.2,
+    0.2,
+    0.2,
+    0.15,
+    0.15
+  ],
+  "sampling_rate": 1.0,
+  "oscillation_scene_probs": {
+    "pure_sine": 0.3,
+    "mixed": 0.5,
+    "non_sine": 0.2
+  },
+  "single_oscillation_sine_probability": 0.6,
+  "mixed_sine_slot_probability": 0.5,
+  "non_sine_family_probs": {
+    "am_fm": 0.5,
+    "chirp": 0.3,
+    "intermittent": 0.2
+  },
+  "am_fm_subtype_probs": {
+    "smooth_am": 0.5,
+    "sinusoidal_fm": 0.5
+  },
+  "chirp_subtype_probs": {
+    "linear_chirp": 0.5,
+    "quadratic_chirp": 0.5
+  },
+  "sawtooth_probability": 0.02,
+  "triangle_probability": 0.02,
+  "sine_bin_aligned_probability": 0.7,
+  "sine_min_separation_bins": 1.0,
+  "nyquist_margin_bins": 1.0,
+  "carrier_low_fraction": 0.04,
+  "carrier_high_fraction": 0.92,
+  "bandwidth_bins_range": [
+    1.5,
+    8.0
+  ],
+  "component_rms_range": [
+    0.25,
+    1.5
+  ],
+  "am_depth_range": [
+    0.15,
+    0.55
+  ],
+  "am_cycles_range": [
+    0.4,
+    2.0
+  ],
+  "fm_deviation_fraction_range": [
+    0.15,
+    0.45
+  ],
+  "fm_cycles_range": [
+    0.5,
+    2.5
+  ],
+  "burst_width_fraction_range": [
+    0.15,
+    0.55
+  ],
+  "burst_edge_fraction": 0.15,
+  "channel_gain_range": [
+    0.4,
+    1.4
+  ],
+  "negative_gain_probability": 0.5,
+  "phase_offset_range": [
+    0.0,
+    6.283185307179586
+  ],
+  "delay_samples_range": [
+    0.0,
+    3.0
+  ],
+  "private_mode_probability": 0.2,
+  "partial_mode_probability": 0.3,
+  "partial_presence_range": [
+    0.35,
+    0.8
+  ],
+  "trend_probability": 0.05,
+  "trend_family_probs": {
+    "linear_trend": 0.5,
+    "quadratic_trend": 0.5
+  },
+  "trend_rms_range": [
+    0.2,
+    1.0
+  ],
+  "noise_tier_probs": {
+    "absent": 0.3,
+    "high": 0.4,
+    "mid": 0.2,
+    "low": 0.1
+  },
+  "noise_tier_db": {
+    "absent": null,
+    "high": [
+      10.0,
+      30.0
+    ],
+    "mid": [
+      0.0,
+      10.0
+    ],
+    "low": [
+      -5.0,
+      0.0
+    ]
+  },
+  "noise_type_probs": {
+    "gaussian_white": 0.6,
+    "pink": 0.25,
+    "colored": 0.15
+  },
+  "colored_psd_exponent_range": [
+    0.5,
+    1.5
+  ],
+  "pink_psd_exponent": 1.0,
+  "shared_noise_probability": 0.35,
+  "shared_noise_fraction_range": [
+    0.2,
+    0.7
+  ],
+  "noise_envelope_probability": 0.0,
+  "snr_reference": "clean",
+  "channel_snr_jitter_db": 0.0,
+  "global_scale": 1.0,
+  "mask_energy_rtol": 1e-08,
+  "mask_energy_atol": 1e-20,
+  "max_attempts": 32
+}

@@ -1,0 +1,103 @@
+# Build and publish to PyPI when a version tag is pushed (for example v0.0.1).
+# The tag must match [project].version in pyproject.toml.
+#
+# Trusted Publishing, so this workflow does not use a PyPI API token:
+# https://docs.pypi.org/trusted-publishers/
+# On the amsdnn project, register a publisher with:
+#   Owner: FlowVortex
+#   Repository: AMSDNN
+#   Workflow name: publish.yml
+#   Environment name: pypi
+
+name: Publish to PyPI
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+
+      - name: Check that the tag matches the package version
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os
+          import tomllib
+          from pathlib import Path
+
+          version = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+          tag = os.environ["GITHUB_REF_NAME"]
+          expected = f"v{version}"
+          if tag != expected:
+              raise SystemExit(
+                  f"Tag {tag!r} does not match pyproject.toml version {expected!r}."
+              )
+          print(f"Tag {tag} matches package version {version}.")
+          PY
+
+      - name: Install build tools
+        run: python -m pip install --upgrade pip build twine
+
+      - name: Build package
+        run: python -m build
+
+      - name: Check distributions
+        shell: bash
+        run: |
+          python -m twine check --strict dist/*
+          python - <<'PY'
+          from pathlib import Path
+
+          names = sorted(path.name for path in Path("dist").iterdir())
+          has_wheel = any(name.endswith(".whl") for name in names)
+          has_sdist = any(name.endswith(".tar.gz") for name in names)
+          if not has_wheel or not has_sdist:
+              raise SystemExit(f"Expected a wheel and an sdist, found: {names}")
+          print("Distributions:", ", ".join(names))
+          PY
+
+      - name: Upload distributions
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: python-package-distributions
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: pypi
+      url: https://pypi.org/p/amsdnn
+    permissions:
+      actions: read
+      id-token: write
+
+    steps:
+      - name: Download distributions
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: python-package-distributions
+          path: dist/
+
+      - name: Publish package distributions to PyPI
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

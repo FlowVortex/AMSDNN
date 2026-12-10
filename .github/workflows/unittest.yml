@@ -1,0 +1,77 @@
+name: Unit Tests
+
+on:
+  push:
+    branches: [main, master, develop]
+  pull_request:
+    branches: [main, master, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Only cancel outdated PR runs. Push runs use the commit SHA so they are not
+# cancelled by a later push (that previously showed as "operation was canceled").
+concurrency:
+  group: unittest-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  unittest:
+    name: unittest (Python ${{ matrix.python-version }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      # Keep concurrency low to reduce "job was not acquired by Runner" /
+      # Internal server errors during GitHub hosted-runner capacity issues.
+      max-parallel: 2
+      matrix:
+        # requires-python is >=3.11. Cover the declared versions on Linux
+        # and keep one Windows smoke job.
+        include:
+          - os: ubuntu-24.04
+            python-version: "3.11"
+          - os: ubuntu-24.04
+            python-version: "3.12"
+          - os: windows-2022
+            python-version: "3.12"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install package
+        run: python .github/scripts/install_cpu.py
+
+      - name: Run unit tests
+        shell: bash
+        timeout-minutes: 25
+        env:
+          OMP_NUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
+          OPENBLAS_NUM_THREADS: "1"
+        run: |
+          python - <<'PY'
+          import unittest
+
+          suite = unittest.defaultTestLoader.discover(
+              "src/amsdnn/tests",
+              pattern="test_*.py",
+              top_level_dir="src",
+          )
+          count = suite.countTestCases()
+          print(f"Discovered {count} tests", flush=True)
+          if count == 0:
+              raise SystemExit("No tests were discovered under src/amsdnn/tests.")
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          if not result.wasSuccessful():
+              raise SystemExit(1)
+          PY
