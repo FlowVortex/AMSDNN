@@ -144,6 +144,36 @@ def _same_sample(left, right):
     assert np.array_equal(left["mask_valid"], right["mask_valid"])
 
 
+def _bash_executable() -> str:
+    """Return a Bash that can run the launch script.
+
+    On Windows, ``System32\\bash.exe`` is the WSL launcher. With no
+    distribution installed it exits 1, which is what the GitHub-hosted
+    runner does. Git for Windows provides the Bash this script needs.
+    """
+
+    if os.name != "nt":
+        return "bash"
+    roots = (
+        os.environ.get("ProgramFiles"),
+        os.environ.get("ProgramFiles(x86)"),
+    )
+    for root in roots:
+        if not root:
+            continue
+        for relative in ("Git/bin/bash.exe", "Git/usr/bin/bash.exe"):
+            candidate = Path(root) / relative
+            if candidate.is_file():
+                return str(candidate)
+    for directory in os.environ.get("PATH", "").split(os.pathsep):
+        if "system32" in directory.casefold():
+            continue
+        candidate = Path(directory) / "bash.exe"
+        if candidate.is_file():
+            return str(candidate)
+    return "bash"
+
+
 def _smoke_args(output: Path, workers: int) -> list[str]:
     return [
         "--samples-per-length",
@@ -1185,14 +1215,14 @@ class GeneratorTest(unittest.TestCase):
         env["PYTHON"] = PYTHON
         env["PYTHONPATH"] = str(ROOT / "src")
         traced = subprocess.run(
-            ["bash", "-x", "scripts/data_generation.sh", "not-a-split"],
+            [_bash_executable(), "-x", "scripts/data_generation.sh", "not-a-split"],
             cwd=ROOT,
             env=env,
             text=True,
             capture_output=True,
             check=False,
         )
-        self.assertEqual(traced.returncode, 2)
+        self.assertEqual(traced.returncode, 2, traced.stderr)
         self.assertIn("OMP_NUM_THREADS=1", traced.stderr)
         self.assertIn("MKL_NUM_THREADS=1", traced.stderr)
         self.assertIn("OPENBLAS_NUM_THREADS=1", traced.stderr)
