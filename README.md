@@ -7,7 +7,7 @@ A pretrained Transformer for adaptive multivariate signal decomposition.
 [![Python](https://img.shields.io/badge/python-3.11+-blue?logo=python)](https://www.python.org/)
 [![PyPI version](https://badge.fury.io/py/amsdnn.svg)](https://pypi.org/project/amsdnn/)
 [![huggingface](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Models-FFD21E)](https://huggingface.co/FlowVortex/AMSDNN)
-[![Docs](https://img.shields.io/readthedocs/amsdnn?label=docs)]
+[![Docs](https://img.shields.io/readthedocs/amsdnn/latest?label=docs)](https://amsdnn.readthedocs.io/en/latest/)
 [![License: MIT](https://img.shields.io/badge/License-Apache--2.0-green.svg)](https://opensource.org/licenses/Apache-2.0)
 
 [Installation](#installation) |

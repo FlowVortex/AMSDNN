@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gc
 import tempfile
 import unittest
 from pathlib import Path
@@ -655,7 +656,7 @@ class SharedMaskTrainingTest(unittest.TestCase):
         self.assertGreater(float(gradient.abs().sum()), 0.0)
         unlabeled = model(features, batch["group_ids"])
         self.assertEqual(unlabeled.mask_logits.shape[1], 7)
-        with tempfile.TemporaryDirectory() as directory:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as directory:
             model.save_pretrained(directory)
             restored = AMSDNNModel.from_pretrained(directory)
             self.assertEqual(restored.config.num_output_modes, 7)
@@ -674,6 +675,10 @@ class SharedMaskTrainingTest(unittest.TestCase):
             bad[encoder] = torch.zeros(1)
             with self.assertRaises(RuntimeError):
                 load_backbone_weights(AMSDNNModel(config), bad)
+            # safetensors keeps the file mapped until the reloaded model is collected.
+            # Windows then refuses to delete it while the temporary directory exits.
+            del restored
+            gc.collect()
 
     def test_mask_figure_draws_the_mask_itself(self):
         """The mask figure draws the mask itself, marks invalid bins as NaN, and keeps the vertical axis from 0 to 1."""

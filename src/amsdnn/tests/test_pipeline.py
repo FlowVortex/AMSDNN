@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gc
 import tempfile
 import unittest
 from pathlib import Path
@@ -146,10 +147,14 @@ class SharedMaskPipelineTest(unittest.TestCase):
             pipeline.fit_transform(np.zeros(512))
         with self.assertRaises(ValueError):
             pipeline.fit_transform(np.zeros((1, 200)))
-        with tempfile.TemporaryDirectory() as directory:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as directory:
             pipeline.model.save_pretrained(directory)
             restored = AMSDNNPipeline.from_pretrained(directory)
             self.assertFalse(restored.model.training)
             result = restored.fit_transform(np.zeros((1, 512)))
             self.assertEqual(tuple(result.imfs.shape), (1, 512, 7))
             self.assertTrue((Path(directory) / "model.safetensors").is_file())
+            # safetensors keeps the file mapped until these objects are collected.
+            # Windows then refuses to delete it while the temporary directory exits.
+            del restored, result
+            gc.collect()
